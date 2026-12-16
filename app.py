@@ -181,7 +181,7 @@ def scan():
                 {"type": "text", "text": SCAN_PROMPT},
                 {"type": "image_url", "image_url": {"url": image}},
             ]}],
-            vision=True, max_tokens=1500, temperature=0.2, timeout=45)
+            vision=True, max_tokens=700, temperature=0.2, timeout=45)
         m = re.search(r"\{.*\}", raw, re.S)
         d = json.loads(m.group(0)) if m else {}
     except LookupError:
@@ -242,7 +242,7 @@ def chat():
 
     try:
         reply = call_llm([{"role": "system", "content": system}] + messages,
-                         vision=False, max_tokens=800, temperature=0.4, timeout=30)
+                         vision=False, max_tokens=500, temperature=0.4, timeout=30)
         return jsonify(reply=reply)
     except LookupError:
         return jsonify(reply="The AI is not switched on yet. The site owner needs to add GROQ_API_KEY."), 503
