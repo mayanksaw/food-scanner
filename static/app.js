@@ -40,24 +40,17 @@
   }
   function sentence(d) {
     var L = curLang();
-    if (!d.is_food) {
-      return L === 'hi' ? 'मुझे कोई खाना नहीं दिख रहा। उसे कैमरे के पास लाइए।'
-        : L === 'hinglish' ? 'Mujhe koi khana nahi dikh raha. Ise camera ke paas laiye.'
-        : 'I cannot see any food. Hold it closer to the camera.';
+    if (!d.name || d.name === 'Unknown') {
+      return L === 'hi' ? 'मुझे समझ नहीं आया कि यह क्या है। इसे कैमरे के पास लाइए।'
+        : L === 'hinglish' ? 'Mujhe samajh nahi aaya yeh kya hai. Ise camera ke paas laiye.'
+        : 'I am not sure what this is. Hold it closer to the camera.';
     }
-    var name = d.name || 'Food';
-    var hasV = d.variety && !/not sure/i.test(d.variety);
-    var cal = (d.calories_serving !== null && d.calories_serving !== undefined) ? Math.round(d.calories_serving) : null;
-    if (L === 'hi') {
-      return 'यह ' + name + ' है' + (hasV ? ', किस्म ' + d.variety : '') + '।' +
-        (cal !== null ? ' लगभग ' + cal + ' कैलोरी' + (d.serving ? ', ' + d.serving : '') + '।' : '');
-    }
-    if (L === 'hinglish') {
-      return 'Yeh ' + name + ' hai' + (hasV ? ', variety ' + d.variety : '') + '.' +
-        (cal !== null ? ' Lagbhag ' + cal + ' calories hain' + (d.serving ? ', ' + d.serving : '') + '.' : '');
-    }
-    return name + (hasV ? ', variety ' + d.variety : '') + '.' +
-      (cal !== null ? ' About ' + cal + ' calories' + (d.serving ? ' for ' + d.serving : '') + '.' : '');
+    var hasT = d.type && !/not sure/i.test(d.type);
+    var cal = (d.is_food && d.calories_serving !== null && d.calories_serving !== undefined) ? Math.round(d.calories_serving) : null;
+    var head = L === 'hi' ? 'यह ' + d.name + ' है' : L === 'hinglish' ? 'Yeh ' + d.name + ' hai' : 'This is ' + d.name;
+    var typ = hasT ? (L === 'en' ? ', ' + d.type : ', ' + d.type) : '';
+    var calS = cal === null ? '' : L === 'hi' ? ' लगभग ' + cal + ' कैलोरी।' : L === 'hinglish' ? ' Lagbhag ' + cal + ' calories hain.' : ' About ' + cal + ' calories.';
+    return head + typ + '. ' + (d.description || '') + calS;
   }
 
   /* ---------- camera ---------- */
@@ -162,28 +155,34 @@
   /* ---------- results ---------- */
   function n(v, unit) { return v === null || v === undefined ? '-' : v + (unit || ''); }
 
+  function list(title, arr) {
+    return arr && arr.length ? '<div class="sec"><h4>' + title + '</h4><ul>' + arr.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' : '';
+  }
+
   function show(d) {
-    if (!d.is_food) {
-      $('scanOut').innerHTML = '<div class="card"><b>No food found in the photo.</b><small style="display:block;color:var(--muted);margin-top:4px">' +
-        esc(d.tips || 'Hold the food close to the camera in good light and try again.') + '</small></div>';
-      return;
-    }
     var conf = { high: 'ok', medium: 'warn', low: 'bad' }[d.confidence] || 'warn';
-    $('scanOut').innerHTML =
-      '<div class="card">' +
-        '<div class="scan-head"><div><h3>' + esc(d.name || 'Food') + '</h3>' +
-        '<small style="color:var(--muted)">Variety: <b>' + esc(d.variety || 'Not sure') + '</b></small></div>' +
-        '<span class="pill ' + conf + '">' + esc(d.confidence) + ' confidence</span></div>' +
-        '<div class="kcal"><b>' + n(d.calories_serving) + '</b> kcal <span>for ' + esc(d.serving || 'this serving') + '</span></div>' +
+    var hasT = d.type && !/not sure/i.test(d.type);
+    var html = '<div class="card">' +
+      '<div class="scan-head"><div><h3>' + esc(d.name || 'Unknown') + '</h3>' +
+      '<small style="color:var(--muted)">' + esc(d.category || '') + (hasT ? ' &middot; <b>' + esc(d.type) + '</b>' : '') + '</small></div>' +
+      '<span class="pill ' + conf + '">' + esc(d.confidence) + ' confidence</span></div>' +
+      (d.description ? '<p class="desc">' + esc(d.description) + '</p>' : '');
+    if (d.is_food) {
+      html += '<div class="kcal"><b>' + n(d.calories_serving) + '</b> kcal <span>for ' + esc(d.serving || 'this serving') + '</span></div>' +
         '<div class="macros">' +
           '<div><b>' + n(d.calories_per_100g) + '</b><small>kcal / 100 g</small></div>' +
           '<div><b>' + n(d.carbs_g, ' g') + '</b><small>Carbs</small></div>' +
           '<div><b>' + n(d.protein_g, ' g') + '</b><small>Protein</small></div>' +
           '<div><b>' + n(d.fat_g, ' g') + '</b><small>Fat</small></div>' +
-          '<div><b>' + n(d.fibre_g, ' g') + '</b><small>Fibre</small></div>' +
-        '</div>' +
-        (d.tips ? '<p class="note" style="margin:0">' + esc(d.tips) + '</p>' : '') +
-      '</div>';
+          '<div><b>' + n(d.fibre_g, ' g') + '</b><small>Fibre</small></div></div>';
+    }
+    html += list('Key facts', d.key_facts) + list('Common uses', d.uses);
+    if (d.other_items && d.other_items.length) {
+      html += '<div class="sec"><h4>Also in the photo</h4><div class="chips">' +
+        d.other_items.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div></div>';
+    }
+    if (d.safety) html += '<div class="warnbox">' + esc(d.safety) + '</div>';
+    $('scanOut').innerHTML = html + '</div>';
   }
 
   function scan(dataUrl, fromLive) {
@@ -191,12 +190,12 @@
     busy = true; err('');
     if (!fromLive) {
       $('camPreview').src = dataUrl; $('camPreview').hidden = false;
-      $('scanOut').innerHTML = '<div class="card"><b>Scanning...</b><small style="display:block;color:var(--muted)">Identifying the food and counting calories.</small></div>';
+      $('scanOut').innerHTML = '<div class="card"><b>Scanning...</b><small style="display:block;color:var(--muted)">Identifying it and collecting the details.</small></div>';
     } else {
       $('camCap').hidden = false;
       if (!$('camCap').textContent) $('camCap').textContent = 'Looking...';
     }
-    fetch('/api/scan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: dataUrl }) })
+    fetch('/api/scan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: dataUrl, lang: curLang() }) })
       .then(function (r) { return r.json().catch(function () { return { error: 'Something went wrong. Please try again.' }; }); })
       .then(function (j) {
         if (j && j.error) {
@@ -207,12 +206,10 @@
         }
         show(j);
         lastScan = j;
-        var key = j.is_food ? (j.name + '|' + j.variety).toLowerCase() : 'nofood';
+        var key = ((j.name || '') + '|' + (j.type || '')).toLowerCase();
         if (fromLive) {
-          $('camCap').innerHTML = j.is_food
-            ? esc(j.name) + (j.calories_serving != null ? ' &middot; ' + esc(j.calories_serving) + ' kcal' : '') +
-              '<small>' + esc(j.variety || '') + '</small>'
-            : 'No food in view';
+          $('camCap').innerHTML = esc(j.name) + (j.is_food && j.calories_serving != null ? ' &middot; ' + esc(j.calories_serving) + ' kcal' : '') +
+            '<small>' + esc((j.type && !/not sure/i.test(j.type)) ? j.type : (j.category || '')) + '</small>';
           if (key === lastSpoken) return;      /* same food as before: do not repeat */
           lastSpoken = key;
         }
