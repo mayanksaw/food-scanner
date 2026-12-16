@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FoodScan</title>
-<meta name="description" content="Point your camera at a food and AI tells you what it is, the variety and the calories.">
+<title>FoodScan: scan anything</title>
+<meta name="description" content="Point your camera at anything and AI tells you what it is, with full details. Talk to the AI by voice.">
 <meta name="theme-color" content="#1d6b3a">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231d6b3a'/%3E%3Ccircle cx='32' cy='34' r='11' fill='none' stroke='%23fff' stroke-width='6'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/static/style.css">
@@ -24,8 +24,8 @@
 <main class="wrap">
   <section class="hero">
     <p class="eyebrow">Free &middot; no sign-up</p>
-    <h1>What is this food, and how many <em>calories</em>?</h1>
-    <p class="lead">Show a fruit or any food to the camera. AI tells you what it is, the variety and the calories.</p>
+    <h1>What is this? Scan <em>anything</em>.</h1>
+    <p class="lead">Point the camera at any object, plant, gadget or food. AI tells you what it is and gives you all the details. Then ask it questions by voice.</p>
   </section>
 
   <section id="p4">
@@ -59,7 +59,7 @@
           <option value="hi">&#2361;&#2367;&#2306;&#2342;&#2368;</option>
         </select>
       </div>
-      <p class="note" style="margin-top:6px" id="talkHint">Scan a food, then tap the mic and ask about it. For example: "Is this good for weight loss?" or "Yeh kitne calories ka hai?"</p>
+      <p class="note" style="margin-top:6px" id="talkHint">Scan something, then tap the mic and ask about it. For example: "Is this good for weight loss?" or "Yeh kitne calories ka hai?"</p>
       <div class="chat" id="chatLog" aria-live="polite"></div>
       <div class="talk-row">
         <button class="mic" id="micBtn" aria-label="Tap to talk" title="Tap to talk">
@@ -72,10 +72,10 @@
       </div>
       <p class="note" id="micStatus" aria-live="polite" style="margin-bottom:0"></p>
     </div>
-    <p class="note" style="text-align:center">Calories are AI estimates from a photo, not exact. Not medical advice.</p>
+    <p class="note" style="text-align:center">AI can make mistakes. Details and calories are estimates from a photo, not exact. Not medical advice.</p>
   </section>
 
-  <footer class="foot">Independent tool. Results are estimates.</footer>
+  <footer class="foot">Independent tool. Results are AI estimates.</footer>
 </main>
 
 <script src="/static/app.js"></script>
