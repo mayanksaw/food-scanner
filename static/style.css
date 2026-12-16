@@ -187,3 +187,12 @@ select:focus,input[type=date]:focus{outline:0;border-color:var(--brand);box-shad
 .chat-form{flex:1;display:flex;gap:8px;min-width:0}
 .chat-form input{flex:1;min-width:0;padding:12px 14px;border:1.5px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);font:16px var(--sans)}
 .chat-form input:focus{outline:0;border-color:var(--brand);box-shadow:0 0 0 4px rgba(47,148,87,.18)}
+
+/* ---------- general result ---------- */
+.desc{margin:10px 0 0;font-size:16px}
+.sec{margin:14px 0 0}
+.sec h4{margin:0 0 6px;font:700 13px var(--sans);text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+.sec ul{margin:0;padding-left:20px}.sec li{margin:3px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips span{padding:4px 12px;border:1px solid var(--line);border-radius:999px;font-size:13.5px;background:var(--bg)}
+.warnbox{margin:14px 0 0;padding:10px 14px;border-radius:12px;background:var(--warnbg);color:var(--warn);font-size:14px}
