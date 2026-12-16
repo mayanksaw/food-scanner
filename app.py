@@ -1,8 +1,8 @@
 """FoodScan - small Flask app.
 
 Point the camera at a food (for example a banana) and AI tells you what it is,
-the likely variety and the calories. The Groq API key stays on the server
-(environment variable GROQ_API_KEY), never in the browser.
+the likely variety and the calories. The AI keys stay on the server
+(environment variables OPENAI_API_KEY / GROQ_API_KEY), never in the browser.
 """
 import json
 import os
@@ -21,6 +21,10 @@ app = Flask(__name__, static_folder="static", static_url_path="/static")
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 # Vision model. Change it on Render with GROQ_VISION_MODEL if Groq retires this one
 # (see console.groq.com/docs/models and look for vision models).
+OPENAI_URL = "https://api.openai.com/v1/chat/completions"
+# OpenAI is used first when OPENAI_API_KEY is set. Change the model with OPENAI_MODEL
+# (it must support images, e.g. gpt-4o-mini). Groq is used as a backup when its key is set.
+OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
 CHAT_MODEL = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
 VISION_MODEL = os.environ.get("GROQ_VISION_MODEL", "meta-llama/llama-4-scout-17b-16e-instruct")
 
@@ -98,6 +102,41 @@ def too_many(ip, limit=20, window=60):
     return False
 
 
+# ---------- AI providers: OpenAI first, Groq as backup ----------
+def providers(vision):
+    out = []
+    ok = os.environ.get("OPENAI_API_KEY", "").strip()
+    gk = os.environ.get("GROQ_API_KEY", "").strip()
+    if ok:
+        out.append(("openai", OPENAI_URL, ok, OPENAI_MODEL))
+    if gk:
+        out.append(("groq", GROQ_URL, gk, VISION_MODEL if vision else CHAT_MODEL))
+    return out
+
+
+def call_llm(messages, vision, max_tokens, temperature, timeout):
+    """Returns the reply text. Raises RuntimeError if no provider is set or all of them fail."""
+    plist = providers(vision)
+    if not plist:
+        raise LookupError("no key")
+    for name, url, key, model in plist:
+        body = {"model": model, "messages": messages}
+        if name == "openai":
+            body["max_completion_tokens"] = max_tokens   # works for old and new OpenAI models
+        else:
+            body["max_tokens"] = max_tokens
+            body["temperature"] = temperature
+        try:
+            r = requests.post(url, headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
+                              json=body, timeout=timeout)
+            if r.status_code == 200:
+                return r.json()["choices"][0]["message"]["content"].strip()
+            print(name, "returned", r.status_code, r.text[:300], flush=True)
+        except Exception as e:
+            print(name, "failed", repr(e), flush=True)
+    raise RuntimeError("all providers failed")
+
+
 # ---------- pages ----------
 @app.get("/")
 def index():
@@ -141,34 +180,20 @@ def scan():
             or len(image) > 3_000_000:
         return jsonify(error="Please send a clear photo (JPEG, PNG or WebP, under about 2 MB)."), 400
 
-    key = os.environ.get("GROQ_API_KEY", "").strip()
-    if not key:
-        return jsonify(error="The scanner is not switched on yet. The site owner needs to add GROQ_API_KEY."), 503
-
     try:
-        r = requests.post(
-            GROQ_URL,
-            headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
-            json={
-                "model": VISION_MODEL,
-                "messages": [{"role": "user", "content": [
-                    {"type": "text", "text": SCAN_PROMPT},
-                    {"type": "image_url", "image_url": {"url": image}},
-                ]}],
-                "temperature": 0.2,
-                "max_tokens": 500,
-            },
-            timeout=45,
-        )
-        if r.status_code != 200:
-            print("scan: Groq returned", r.status_code, r.text[:300], flush=True)
-            return jsonify(error="The scanner is busy or misconfigured. Please try again in a moment."), 502
-        raw = r.json()["choices"][0]["message"]["content"]
+        raw = call_llm(
+            [{"role": "user", "content": [
+                {"type": "text", "text": SCAN_PROMPT},
+                {"type": "image_url", "image_url": {"url": image}},
+            ]}],
+            vision=True, max_tokens=500, temperature=0.2, timeout=45)
         m = re.search(r"\{.*\}", raw, re.S)
         d = json.loads(m.group(0)) if m else {}
+    except LookupError:
+        return jsonify(error="The scanner is not switched on yet. The site owner needs to add OPENAI_API_KEY (or GROQ_API_KEY)."), 503
     except Exception as e:
         print("scan: failed", repr(e), flush=True)
-        return jsonify(error="Could not read the photo. Please try again."), 502
+        return jsonify(error="The scanner is busy or misconfigured. Please try again in a moment."), 502
 
     if not isinstance(d, dict):
         d = {}
@@ -211,10 +236,6 @@ def chat():
     if not messages or messages[-1]["role"] != "user":
         return jsonify(reply="Please say or type a question."), 400
 
-    key = os.environ.get("GROQ_API_KEY", "").strip()
-    if not key:
-        return jsonify(reply="The AI is not switched on yet. The site owner needs to add GROQ_API_KEY."), 503
-
     lang = data.get("lang") if data.get("lang") in LANG_RULES else "en"
     system = CHAT_PROMPT.replace("{lang_rule}", LANG_RULES[lang])
     ctx = data.get("context")
@@ -225,20 +246,14 @@ def chat():
         system += "\n\nThe user just scanned this food:\n<scan>\n" + json.dumps(keep, ensure_ascii=False) + "\n</scan>"
 
     try:
-        r = requests.post(
-            GROQ_URL,
-            headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
-            json={"model": CHAT_MODEL, "temperature": 0.4, "max_tokens": 300,
-                  "messages": [{"role": "system", "content": system}] + messages},
-            timeout=30,
-        )
-        if r.status_code != 200:
-            print("chat: Groq returned", r.status_code, r.text[:300], flush=True)
-            return jsonify(reply="The AI is busy right now. Please try again in a moment."), 502
-        return jsonify(reply=r.json()["choices"][0]["message"]["content"].strip())
+        reply = call_llm([{"role": "system", "content": system}] + messages,
+                         vision=False, max_tokens=300, temperature=0.4, timeout=30)
+        return jsonify(reply=reply)
+    except LookupError:
+        return jsonify(reply="The AI is not switched on yet. The site owner needs to add OPENAI_API_KEY (or GROQ_API_KEY)."), 503
     except Exception as e:
         print("chat: failed", repr(e), flush=True)
-        return jsonify(reply="Could not reach the AI. Please try again."), 502
+        return jsonify(reply="The AI is busy right now. Please try again in a moment."), 502
 
 
 # ---------- keep the free Render instance awake while it is running ----------
