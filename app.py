@@ -20,9 +20,9 @@ app = Flask(__name__, static_folder="static", static_url_path="/static")
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 # Vision model. Change it on Render with GROQ_VISION_MODEL if Groq retires this one
-# (see console.groq.com/docs/models and look for vision models).
+# (see console.groq.com/docs/vision for the current list). Llama 4 Scout was shut down by Groq.
 CHAT_MODEL = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
-VISION_MODEL = os.environ.get("GROQ_VISION_MODEL", "meta-llama/llama-4-scout-17b-16e-instruct")
+VISION_MODEL = os.environ.get("GROQ_VISION_MODEL", "qwen/qwen3.8-27b")
 
 SCAN_PROMPT = (
     "You identify the food in a photo for a nutrition app in India. Look at the main food item. "
@@ -120,7 +120,12 @@ def call_llm(messages, vision, max_tokens, temperature, timeout):
             r = requests.post(url, headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
                               json=body, timeout=timeout)
             if r.status_code == 200:
-                return r.json()["choices"][0]["message"]["content"].strip()
+                text = r.json()["choices"][0]["message"].get("content") or ""
+                text = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()   # reasoning models
+                if text:
+                    return text
+                print(name, "returned an empty answer", flush=True)
+                continue
             print(name, "returned", r.status_code, r.text[:300], flush=True)
         except Exception as e:
             print(name, "failed", repr(e), flush=True)
@@ -176,7 +181,7 @@ def scan():
                 {"type": "text", "text": SCAN_PROMPT},
                 {"type": "image_url", "image_url": {"url": image}},
             ]}],
-            vision=True, max_tokens=500, temperature=0.2, timeout=45)
+            vision=True, max_tokens=1500, temperature=0.2, timeout=45)
         m = re.search(r"\{.*\}", raw, re.S)
         d = json.loads(m.group(0)) if m else {}
     except LookupError:
@@ -237,7 +242,7 @@ def chat():
 
     try:
         reply = call_llm([{"role": "system", "content": system}] + messages,
-                         vision=False, max_tokens=300, temperature=0.4, timeout=30)
+                         vision=False, max_tokens=800, temperature=0.4, timeout=30)
         return jsonify(reply=reply)
     except LookupError:
         return jsonify(reply="The AI is not switched on yet. The site owner needs to add GROQ_API_KEY."), 503
