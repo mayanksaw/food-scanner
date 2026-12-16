@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FoodScan</title>
+<meta name="description" content="Point your camera at a food and AI tells you what it is, the variety and the calories.">
+<meta name="theme-color" content="#1d6b3a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231d6b3a'/%3E%3Ccircle cx='32' cy='34' r='11' fill='none' stroke='%23fff' stroke-width='6'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="bg" aria-hidden="true"><i class="blob b1"></i><i class="blob b2"></i></div>
+
+<header class="top">
+  <div class="brand">
+    <span class="mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 8h3l2-3h6l2 3h3v11H4z M12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+    </span>
+    <span>Food<b>Scan</b></span>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <p class="eyebrow">Free &middot; no sign-up</p>
+    <h1>What is this food, and how many <em>calories</em>?</h1>
+    <p class="lead">Show a fruit or any food to the camera. AI tells you what it is, the variety and the calories.</p>
+  </section>
+
+  <section id="p4">
+    <div class="card">
+      <div class="cam" id="camBox" hidden>
+        <video id="camVideo" playsinline muted></video>
+        <span class="live-badge" id="liveBadge" hidden>LIVE</span>
+        <div class="cam-cap" id="camCap" hidden></div>
+      </div>
+      <img id="camPreview" class="cam-preview" alt="Photo you took" hidden>
+      <canvas id="camCanvas" hidden></canvas>
+      <div class="actions">
+        <button class="btn" id="camStart">Open camera</button>
+        <button class="btn" id="camLive" hidden>Start live scan</button>
+        <button class="btn" id="camSnap" hidden>Scan this</button>
+        <button class="btn ghost" id="camStop" hidden>Close camera</button>
+        <label class="btn ghost" id="camUploadLbl" style="cursor:pointer">Upload photo
+          <input type="file" id="camFile" accept="image/*" capture="environment" hidden>
+        </label>
+      </div>
+      <label class="voice-opt"><input type="checkbox" id="voiceOn" checked> Speak the result out loud</label>
+      <p class="note err" id="camErr" role="alert" hidden></p>
+    </div>
+    <div id="scanOut" aria-live="polite"></div>
+    <div class="card" id="talkCard">
+      <div class="scan-head">
+        <h2 style="margin:0">Talk to AI</h2>
+        <select id="langSel" aria-label="Language" class="lang-sel">
+          <option value="en">English</option>
+          <option value="hinglish">Hinglish</option>
+          <option value="hi">&#2361;&#2367;&#2306;&#2342;&#2368;</option>
+        </select>
+      </div>
+      <p class="note" style="margin-top:6px" id="talkHint">Scan a food, then tap the mic and ask about it. For example: "Is this good for weight loss?" or "Yeh kitne calories ka hai?"</p>
+      <div class="chat" id="chatLog" aria-live="polite"></div>
+      <div class="talk-row">
+        <button class="mic" id="micBtn" aria-label="Tap to talk" title="Tap to talk">
+          <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3z M6 11a6 6 0 0 0 12 0 M12 17v4 M9 21h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <form id="chatForm" autocomplete="off" class="chat-form">
+          <input id="chatInput" type="text" maxlength="400" placeholder="Or type your question..." aria-label="Your question">
+          <button class="btn" aria-label="Send">Send</button>
+        </form>
+      </div>
+      <p class="note" id="micStatus" aria-live="polite" style="margin-bottom:0"></p>
+    </div>
+    <p class="note" style="text-align:center">Calories are AI estimates from a photo, not exact. Not medical advice.</p>
+  </section>
+
+  <footer class="foot">Independent tool. Results are estimates.</footer>
+</main>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
